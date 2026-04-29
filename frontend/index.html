@@ -84,15 +84,6 @@
       font-size: 14px;
     }
 
-    .error-banner {
-      background: #ffebee;
-      color: #c62828;
-      padding: 10px 16px;
-      font-size: 13px;
-      text-align: center;
-      border-bottom: 1px solid #ef9a9a;
-    }
-
     .chat-input {
       display: flex;
       border-top: 1px solid #e0e0e0;
@@ -133,11 +124,6 @@
     <p>Ask me anything about your pet's health</p>
   </div>
 
-  <!-- Config error banner (shown if config.js is missing) -->
-  <div class="error-banner" id="configError" style="display:none;">
-    ⚠️ <strong>config.js not found.</strong> Copy <code>config.example.js</code> → <code>config.js</code> and add your Groq API key.
-  </div>
-
   <div class="chat-messages" id="messages">
     <div class="message bot">Hello! I'm your virtual pet doctor. 🐶🐱 Tell me about your pet's issue and I'll try to help!</div>
   </div>
@@ -149,16 +135,10 @@
 </div>
 
 <script>
-  // ── Read from config.js (loaded above via <script src="config.js">) ──
-  // If CONFIG is not defined, config.js is missing — show an error.
-  if (typeof CONFIG === "undefined") {
-    document.getElementById("configError").style.display = "block";
-    document.getElementById("sendBtn").disabled = true;
-  }
-
-  const API_KEY = (typeof CONFIG !== "undefined") ? CONFIG.GROQ_API_KEY : "";
-  const API_URL = (typeof CONFIG !== "undefined") ? CONFIG.GROQ_API_URL : "";
-  const MODEL   = (typeof CONFIG !== "undefined") ? CONFIG.GROQ_MODEL   : "";
+  // Values loaded from config.js (gitignored — never committed to GitHub)
+  const API_KEY = CONFIG.GROQ_API_KEY;
+  const API_URL = CONFIG.GROQ_API_URL;
+  const MODEL   = CONFIG.GROQ_MODEL;
 
   const SYSTEM_PROMPT = `You are a friendly and knowledgeable virtual pet doctor (veterinarian). 
 You help pet owners with health concerns about their animals (dogs, cats, birds, fish, rabbits, etc.).
