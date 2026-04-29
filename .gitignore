@@ -1,0 +1,15 @@
+# === Secrets & Local Config ===
+frontend/config.js
+
+# === Environment files ===
+.env
+.env.*
+!.env.example
+
+# === OS junk ===
+.DS_Store
+Thumbs.db
+
+# === Editor ===
+.vscode/
+.idea/

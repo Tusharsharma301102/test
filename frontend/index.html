@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pet Doctor Chatbot</title>
+
+  <!-- Load config FIRST (contains API key — gitignored locally) -->
+  <script src="config.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .chat-container {
+      width: 420px;
+      max-width: 95vw;
+      height: 600px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-header {
+      background: #2e7d32;
+      color: #fff;
+      padding: 16px 20px;
+      text-align: center;
+    }
+
+    .chat-header h2 { font-size: 18px; }
+    .chat-header p { font-size: 12px; opacity: 0.85; margin-top: 4px; }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .bot {
+      align-self: flex-start;
+      background: #e8f5e9;
+      color: #1b5e20;
+      border-bottom-left-radius: 4px;
+    }
+
+    .user {
+      align-self: flex-end;
+      background: #2e7d32;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .typing {
+      align-self: flex-start;
+      background: #e8f5e9;
+      color: #666;
+      font-style: italic;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+
+    .error-banner {
+      background: #ffebee;
+      color: #c62828;
+      padding: 10px 16px;
+      font-size: 13px;
+      text-align: center;
+      border-bottom: 1px solid #ef9a9a;
+    }
+
+    .chat-input {
+      display: flex;
+      border-top: 1px solid #e0e0e0;
+      padding: 12px;
+      gap: 8px;
+    }
+
+    .chat-input input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #ccc;
+      border-radius: 24px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .chat-input input:focus { border-color: #2e7d32; }
+
+    .chat-input button {
+      padding: 10px 20px;
+      background: #2e7d32;
+      color: #fff;
+      border: none;
+      border-radius: 24px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .chat-input button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chat-input button:hover:not(:disabled) { background: #1b5e20; }
+  </style>
+</head>
+<body>
+
+<div class="chat-container">
+  <div class="chat-header">
+    <h2>🐾 Pet Doctor Chatbot</h2>
+    <p>Ask me anything about your pet's health</p>
+  </div>
+
+  <!-- Config error banner (shown if config.js is missing) -->
+  <div class="error-banner" id="configError" style="display:none;">
+    ⚠️ <strong>config.js not found.</strong> Copy <code>config.example.js</code> → <code>config.js</code> and add your Groq API key.
+  </div>
+
+  <div class="chat-messages" id="messages">
+    <div class="message bot">Hello! I'm your virtual pet doctor. 🐶🐱 Tell me about your pet's issue and I'll try to help!</div>
+  </div>
+
+  <div class="chat-input">
+    <input type="text" id="userInput" placeholder="e.g. My dog is not eating well..." autofocus />
+    <button id="sendBtn" onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+  // ── Read from config.js (loaded above via <script src="config.js">) ──
+  // If CONFIG is not defined, config.js is missing — show an error.
+  if (typeof CONFIG === "undefined") {
+    document.getElementById("configError").style.display = "block";
+    document.getElementById("sendBtn").disabled = true;
+  }
+
+  const API_KEY = (typeof CONFIG !== "undefined") ? CONFIG.GROQ_API_KEY : "";
+  const API_URL = (typeof CONFIG !== "undefined") ? CONFIG.GROQ_API_URL : "";
+  const MODEL   = (typeof CONFIG !== "undefined") ? CONFIG.GROQ_MODEL   : "";
+
+  const SYSTEM_PROMPT = `You are a friendly and knowledgeable virtual pet doctor (veterinarian). 
+You help pet owners with health concerns about their animals (dogs, cats, birds, fish, rabbits, etc.).
+Give short, practical advice. Always remind the user to visit a real vet for serious issues.
+Keep answers concise (3-5 sentences). Use simple language.`;
+
+  const messagesDiv = document.getElementById("messages");
+  const userInput   = document.getElementById("userInput");
+  const sendBtn     = document.getElementById("sendBtn");
+
+  const chatHistory = [];
+
+  userInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !sendBtn.disabled) sendMessage();
+  });
+
+  function addMessage(text, sender) {
+    const div = document.createElement("div");
+    div.className = `message ${sender}`;
+    div.textContent = text;
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function showTyping() {
+    const div = document.createElement("div");
+    div.className = "typing";
+    div.id = "typing";
+    div.textContent = "Thinking...";
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById("typing");
+    if (el) el.remove();
+  }
+
+  async function sendMessage() {
+    const text = userInput.value.trim();
+    if (!text) return;
+
+    addMessage(text, "user");
+    userInput.value = "";
+    sendBtn.disabled = true;
+
+    chatHistory.push({ role: "user", text });
+    showTyping();
+
+    try {
+      const lastTurns   = chatHistory.slice(-8);
+      const conversation = lastTurns
+        .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.text}`)
+        .join("\n");
+
+      const prompt = `${SYSTEM_PROMPT}\n\nConversation:\n${conversation}\nAssistant:`;
+
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type":  "application/json",
+          "Authorization": `Bearer ${API_KEY}`
+        },
+        body: JSON.stringify({ model: MODEL, input: prompt })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data?.error?.message || "Request failed");
+
+      const msgItem = (data.output || []).find(o => o.type === "message");
+      const reply   = msgItem?.content?.[0]?.text || "";
+
+      if (reply) {
+        chatHistory.push({ role: "assistant", text: reply });
+        removeTyping();
+        addMessage(reply, "bot");
+      } else {
+        removeTyping();
+        addMessage("Sorry, I couldn't get a response. Please try again.", "bot");
+      }
+    } catch (err) {
+      removeTyping();
+      addMessage("Error connecting to Groq API. Check your key/quota and try again.", "bot");
+      console.error(err);
+    }
+
+    sendBtn.disabled = false;
+    userInput.focus();
+  }
+</script>
+
+</body>
+</html>
